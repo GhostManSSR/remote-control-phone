@@ -1,0 +1,2 @@
+int string remote_accessibility_label 0x0
+int xml remote_accessibility_service 0x0

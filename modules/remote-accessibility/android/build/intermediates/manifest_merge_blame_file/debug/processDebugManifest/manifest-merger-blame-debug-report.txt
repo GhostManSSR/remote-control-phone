@@ -1,0 +1,37 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.ghostmanssr.remotecontrolphone.accessibility" >
+4
+5    <uses-sdk android:minSdkVersion="30" />
+5-->INJECTED
+5-->INJECTED
+6
+7    <application>
+7-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:2:3-15:17
+8        <service
+8-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:3:5-14:15
+9            android:name="com.ghostmanssr.remotecontrolphone.accessibility.RemoteAccessibilityService"
+9-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:4:7-97
+10            android:exported="true"
+10-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:5:7-30
+11            android:label="@string/remote_accessibility_label"
+11-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:6:7-57
+12            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
+12-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:7:7-73
+13            <intent-filter>
+13-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:8:7-10:23
+14                <action android:name="android.accessibilityservice.AccessibilityService" />
+14-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:9:9-84
+14-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:9:17-81
+15            </intent-filter>
+16
+17            <meta-data
+17-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:11:7-13:64
+18                android:name="android.accessibilityservice"
+18-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:12:9-52
+19                android:resource="@xml/remote_accessibility_service" />
+19-->D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\AndroidManifest.xml:13:9-61
+20        </service>
+21    </application>
+22
+23</manifest>

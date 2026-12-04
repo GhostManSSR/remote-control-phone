@@ -1,0 +1,12 @@
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'com.ghostmanssr.remotecontrolphone'
+version = '1.0.0'
+
+android {
+  namespace "com.ghostmanssr.remotecontrolphone.accessibility"
+  defaultConfig {
+    minSdkVersion 30
+  }
+}

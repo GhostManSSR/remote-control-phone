@@ -1,0 +1,9 @@
+com.ghostmanssr.remotecontrolphone.accessibility.remote-accessibility-pngs-0 D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\build\generated\res\pngs\debug
+com.ghostmanssr.remotecontrolphone.accessibility.remote-accessibility-updated_navigation_xml-1 D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\build\generated\updated_navigation_xml\debug
+com.ghostmanssr.remotecontrolphone.accessibility.remote-accessibility-mergeDebugResources-2 D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\build\intermediates\incremental\debug\mergeDebugResources\merged.dir
+com.ghostmanssr.remotecontrolphone.accessibility.remote-accessibility-mergeDebugResources-3 D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\build\intermediates\incremental\debug\mergeDebugResources\stripped.dir
+com.ghostmanssr.remotecontrolphone.accessibility.remote-accessibility-debug-4 D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\build\intermediates\merged_res\debug\mergeDebugResources
+com.ghostmanssr.remotecontrolphone.accessibility.remote-accessibility-debug-5 D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\build\intermediates\packaged_res\debug\packageDebugResources
+com.ghostmanssr.remotecontrolphone.accessibility.remote-accessibility-debug-6 D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\debug\res
+com.ghostmanssr.remotecontrolphone.accessibility.remote-accessibility-main-7 D:\My self\myPractice\phone_application_remote_control\remote-control-phone\modules\remote-accessibility\android\src\main\res
+gradleHome-0 C:\Users\Arti\.gradle

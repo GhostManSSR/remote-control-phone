@@ -1,0 +1,3 @@
+com.ghostmanssr.remotecontrolphone.accessibility
+string remote_accessibility_label
+xml remote_accessibility_service

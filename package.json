@@ -1,0 +1,36 @@
+{
+  "name": "remote-control-phone",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "dependencies": {
+    "expo": "~58.1.1",
+    "expo-build-properties": "~58.0.12",
+    "expo-crypto": "~58.0.9",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "remote-accessibility": "file:modules/remote-accessibility",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "relay": "node server.mjs",
+    "typecheck": "tsc --noEmit",
+    "check:server": "node --check server.mjs"
+  },
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "nativeModulesDir": "./modules"
+    }
+  },
+  "overrides": {
+    "minimatch": "11.0.10"
+  }
+}
