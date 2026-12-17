@@ -81,13 +81,17 @@ jobs:
             echo "Add VERCEL_TOKEN to GitHub repository secrets."
             exit 1
           }
-          npx --yes vercel@latest deploy web \
+          if ! npx --yes vercel@latest deploy web \
             --prod \
             --project=remote-control-phone \
             --scope=ghostmanssrs-projects \
             --token="$VERCEL_TOKEN" \
             --yes \
-            --json > deployment.json
+            --json > deployment.json; then
+            echo "Vercel deploy failed:"
+            cat deployment.json
+            exit 1
+          fi
           relay_url="$(jq -er '.deployment.productionUrl' deployment.json)"
           [[ "$relay_url" =~ ^https:// ]] || {
             echo "Vercel did not return a production HTTPS URL."
