@@ -27,7 +27,8 @@
             "minSdkVersion": 30
           }
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "web": {
       "favicon": "./assets/favicon.png"

@@ -5,14 +5,13 @@
   "dependencies": {
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
-    "expo": "~58.1.1",
+    "expo": "~58.1.4",
     "expo-build-properties": "~58.0.12",
     "expo-crypto": "~58.0.9",
-    "expo-status-bar": "~58.0.5",
+    "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "react": "19.3.0",
-    "react-native": "0.88.1",
-    "remote-accessibility": "file:modules/remote-accessibility",
+    "react-native": "0.88.2",
     "ws": "^8.18.3"
   },
   "devDependencies": {
