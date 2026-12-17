@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
     "expo": "~58.1.1",
     "expo-build-properties": "~58.0.12",
     "expo-crypto": "~58.0.9",
@@ -22,7 +24,7 @@
     "android": "expo run:android",
     "relay": "node server.mjs",
     "lint": "expo lint",
-    "test": "node --test",
+    "test": "node --test test/*.test.mjs && npm --prefix web run test",
     "typecheck": "tsc --noEmit",
     "check:server": "node --check server.mjs"
   },

@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { requireNativeModule } from 'expo';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -41,7 +41,9 @@ type RelayMessage = {
 };
 
 export default function App() {
-  const [relayUrl, setRelayUrl] = useState('');
+  const [relayUrl, setRelayUrl] = useState(
+    process.env.EXPO_PUBLIC_RELAY_URL ?? '',
+  );
   const [accessibilityEnabled, setAccessibilityEnabled] = useState(false);
   const [pairingCode, setPairingCode] = useState('');
   const [status, setStatus] = useState('Отключено');
@@ -49,25 +51,7 @@ export default function App() {
   const captureTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const captureBusyRef = useRef(false);
 
-  useEffect(() => {
-    const refresh = () => {
-      const enabled = remoteAccessibility.isEnabled();
-      setAccessibilityEnabled(enabled);
-      if (!enabled && socketRef.current) stopSession();
-    };
-    refresh();
-    const timer = setInterval(refresh, 1500);
-    return () => {
-      clearInterval(timer);
-      if (captureTimerRef.current) clearInterval(captureTimerRef.current);
-      if (socketRef.current) {
-        socketRef.current.onclose = null;
-        socketRef.current.close();
-      }
-    };
-  }, []);
-
-  const stopSession = () => {
+  const stopSession = useCallback(() => {
     if (captureTimerRef.current) {
       clearInterval(captureTimerRef.current);
       captureTimerRef.current = null;
@@ -80,7 +64,21 @@ export default function App() {
     }
     setPairingCode('');
     setStatus('Отключено');
-  };
+  }, []);
+
+  useEffect(() => {
+    const refresh = () => {
+      const enabled = remoteAccessibility.isEnabled();
+      setAccessibilityEnabled(enabled);
+      if (!enabled && socketRef.current) stopSession();
+    };
+    refresh();
+    const timer = setInterval(refresh, 1500);
+    return () => {
+      clearInterval(timer);
+      stopSession();
+    };
+  }, [stopSession]);
 
   const captureAndSend = async (socket: WebSocket) => {
     if (captureBusyRef.current || socket.readyState !== WebSocket.OPEN) return;

@@ -28,6 +28,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm --prefix web ci
+      - run: npm --prefix web run lint
+      - run: npm --prefix web run typecheck
 
   test:
     name: Test
@@ -41,12 +44,60 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm audit --omit=dev
+      - run: npm --prefix web audit
+
+  deploy-web:
+    name: Deploy Next production panel
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    outputs:
+      relay_url: ${{ steps.deploy.outputs.relay_url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - name: Deploy production panel
+        id: deploy
+        run: |
+          test -n "$VERCEL_TOKEN" || {
+            echo "Add VERCEL_TOKEN to GitHub repository secrets."
+            exit 1
+          }
+          npx --yes vercel@latest deploy web \
+            --prod \
+            --project=remote-control-phone \
+            --scope=ghostmanssrs-projects \
+            --token="$VERCEL_TOKEN" \
+            --yes \
+            --json > deployment.json
+          relay_url="$(jq -er '.deployment.productionUrl' deployment.json)"
+          [[ "$relay_url" =~ ^https:// ]] || {
+            echo "Vercel did not return a production HTTPS URL."
+            exit 1
+          }
+          echo "relay_url=$relay_url" >> "$GITHUB_OUTPUT"
+      - name: Verify production panel
+        env:
+          RELAY_URL: ${{ steps.deploy.outputs.relay_url }}
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 \
+            "$RELAY_URL/api/healthz"
 
   build:
     name: Build signed Android APK
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [lint, test]
+    needs: [deploy-web]
     runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      RELAY_URL: ${{ needs.deploy-web.outputs.relay_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,35 +113,41 @@ jobs:
             echo "Release tags must use the vMAJOR.MINOR.PATCH format."
             exit 1
           }
-          jq -e '.expo.extra.eas.projectId' app.json >/dev/null || {
-            echo "Link this app to EAS first: run 'npx eas-cli@latest init' and commit the projectId in app.json."
-            exit 1
-          }
-          version="${RELEASE_TAG#v}"
-          jq --arg version "$version" --argjson versionCode "$GITHUB_RUN_NUMBER" \
-            '.expo.version = $version | .expo.android.versionCode = $versionCode' \
-            app.json > app.json.tmp
-          mv app.json.tmp app.json
-      - name: Build APK with EAS
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: |
           test -n "$EXPO_TOKEN" || {
             echo "Add EXPO_TOKEN to GitHub repository secrets."
             exit 1
           }
+          jq -e '.expo.extra.eas.projectId' app.json >/dev/null
+      - name: Configure APK relay URL
+        run: |
+          npx --yes eas-cli@latest env:set \
+            --name EXPO_PUBLIC_RELAY_URL \
+            --value "$RELAY_URL" \
+            --environment preview \
+            --visibility plaintext \
+            --scope project \
+            --non-interactive
+      - name: Build APK with EAS
+        run: |
           npx --yes eas-cli@latest build \
             --platform android \
             --profile preview \
             --non-interactive \
-            --message "Release $GITHUB_REF_NAME"
+            --json \
+            --wait \
+            --message "Release $GITHUB_REF_NAME" > build.json
+          build_id="$(jq -er 'if type == "array" then .[0].id else .id end' build.json)"
+          echo "build_id=$build_id" >> "$GITHUB_OUTPUT"
       - name: Download APK
         run: |
-          mkdir -p dist
+          build_id="$(jq -er 'if type == "array" then .[0].id else .id end' build.json)"
           npx --yes eas-cli@latest build:download \
-            --latest \
-            --platform android \
-            --path dist/remote-control-phone.apk
+            --build-id "$build_id" \
+            --json \
+            --non-interactive > download.json
+          apk_path="$(jq -er '.path' download.json)"
+          mkdir -p dist
+          cp "$apk_path" dist/remote-control-phone.apk
       - uses: actions/upload-artifact@v4
         with:
           name: remote-control-phone-apk
@@ -119,68 +176,3 @@ jobs:
             --verify-tag \
             --title "Remote Control Phone $RELEASE_TAG" \
             --generate-notes
-
-  deploy:
-    name: Deploy relay server
-    if: >-
-      startsWith(github.ref, 'refs/tags/v') &&
-      vars.SERVER_USER != '' &&
-      vars.SERVER_KNOWN_HOSTS != '' &&
-      vars.RELAY_URL != ''
-    needs: [release]
-    runs-on: ubuntu-latest
-    env:
-      SERVER_HOST: 144.172.69.195
-      SERVER_USER: ${{ vars.SERVER_USER }}
-      SERVER_KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
-      RELAY_URL: ${{ vars.RELAY_URL }}
-      SSHPASS: ${{ secrets.PASSWORD_SERVER }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Validate deploy configuration and prepare SSH
-        run: |
-          test -n "$SSHPASS" || {
-            echo "Add PASSWORD_SERVER to GitHub repository secrets."
-            exit 1
-          }
-          [[ "$RELAY_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$ ]] || {
-            echo "RELAY_URL must be an HTTPS URL for the TLS reverse proxy."
-            exit 1
-          }
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-          printf '%s\n' "$SERVER_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
-          chmod 600 "$RUNNER_TEMP/known_hosts"
-          sudo apt-get update
-          sudo apt-get install --yes sshpass
-      - name: Upload relay source
-        run: |
-          tar -czf "$RUNNER_TEMP/relay.tar.gz" \
-            package.json package-lock.json server.mjs public ecosystem.config.cjs
-          sshpass -e scp \
-            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
-            -o StrictHostKeyChecking=yes \
-            "$RUNNER_TEMP/relay.tar.gz" \
-            "$SERVER_USER@$SERVER_HOST:/tmp/remote-control-phone-$GITHUB_REF_NAME.tar.gz"
-      - name: Install release and reload PM2
-        run: |
-          sshpass -e ssh \
-            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
-            -o StrictHostKeyChecking=yes \
-            "$SERVER_USER@$SERVER_HOST" \
-            "bash -s -- '$GITHUB_REF_NAME'" <<'REMOTE'
-          set -euo pipefail
-          release_tag="$1"
-          app_dir="$HOME/apps/remote-control-phone"
-          release_dir="$app_dir/releases/$release_tag"
-          archive="/tmp/remote-control-phone-$release_tag.tar.gz"
-          mkdir -p "$release_dir"
-          tar -xzf "$archive" -C "$release_dir"
-          rm -f "$archive"
-          npm ci --omit=dev --no-audit --no-fund --prefix "$release_dir"
-          ln -sfn "$release_dir" "$app_dir/current"
-          cp "$release_dir/ecosystem.config.cjs" "$app_dir/ecosystem.config.cjs"
-          pm2 startOrReload "$app_dir/ecosystem.config.cjs" --env production --update-env
-          pm2 save
-          REMOTE
-      - name: Verify HTTPS endpoint
-        run: curl --fail --silent --show-error --retry 5 --retry-delay 3 "$RELAY_URL/healthz"
