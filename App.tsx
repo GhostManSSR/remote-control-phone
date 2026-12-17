@@ -233,7 +233,7 @@ export default function App() {
 
     if (url.protocol === 'https:') url.protocol = 'wss:';
     else if (url.protocol === 'http:') url.protocol = 'ws:';
-    url.pathname = '/ws';
+    url.pathname = url.hostname.endsWith('.vercel.app') ? '/api/ws' : '/ws';
     url.search = '?role=phone';
     const randomBytes = Crypto.getRandomBytes(4);
     const randomValue =
