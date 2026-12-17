@@ -64,6 +64,16 @@ jobs:
           cache: npm
       - run: npm --prefix web ci
       - run: npm --prefix web run build
+      - name: Validate Vercel token
+        run: |
+          token_length="${#VERCEL_TOKEN}"
+          token_prefix="${VERCEL_TOKEN:0:4}"
+          echo "VERCEL_TOKEN length=$token_length prefix=$token_prefix"
+          [[ "$token_length" -ge 20 ]] || {
+            echo "VERCEL_TOKEN is too short."
+            exit 1
+          }
+          npx --yes vercel@latest --token="$VERCEL_TOKEN" whoami
       - name: Deploy production panel
         id: deploy
         run: |
