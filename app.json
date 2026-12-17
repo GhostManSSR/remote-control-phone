@@ -6,7 +6,9 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "platforms": ["android"],
+    "platforms": [
+      "android"
+    ],
     "android": {
       "package": "com.ghostmanssr.remotecontrolphone",
       "adaptiveIcon": {
@@ -19,16 +21,22 @@
     },
     "plugins": [
       [
-      "expo-build-properties",
-      {
-        "android": {
-          "minSdkVersion": 30
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 30
+          }
         }
-      }
       ]
     ],
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "51eaf125-69f6-4da0-91d4-1ed1226ce3e4"
+      }
+    },
+    "owner": "art_25"
   }
 }

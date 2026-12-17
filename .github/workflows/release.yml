@@ -1,0 +1,186 @@
+name: Build, test, release and deploy
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remote-control-phone-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --omit=dev
+
+  build:
+    name: Build signed Android APK
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate release tag and EAS project
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "Release tags must use the vMAJOR.MINOR.PATCH format."
+            exit 1
+          }
+          jq -e '.expo.extra.eas.projectId' app.json >/dev/null || {
+            echo "Link this app to EAS first: run 'npx eas-cli@latest init' and commit the projectId in app.json."
+            exit 1
+          }
+          version="${RELEASE_TAG#v}"
+          jq --arg version "$version" --argjson versionCode "$GITHUB_RUN_NUMBER" \
+            '.expo.version = $version | .expo.android.versionCode = $versionCode' \
+            app.json > app.json.tmp
+          mv app.json.tmp app.json
+      - name: Build APK with EAS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN" || {
+            echo "Add EXPO_TOKEN to GitHub repository secrets."
+            exit 1
+          }
+          npx --yes eas-cli@latest build \
+            --platform android \
+            --profile preview \
+            --non-interactive \
+            --message "Release $GITHUB_REF_NAME"
+      - name: Download APK
+        run: |
+          mkdir -p dist
+          npx --yes eas-cli@latest build:download \
+            --latest \
+            --platform android \
+            --path dist/remote-control-phone.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remote-control-phone-apk
+          path: dist/remote-control-phone.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: remote-control-phone-apk
+          path: dist
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" dist/remote-control-phone.apk \
+            --verify-tag \
+            --title "Remote Control Phone $RELEASE_TAG" \
+            --generate-notes
+
+  deploy:
+    name: Deploy relay server
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      vars.SERVER_USER != '' &&
+      vars.SERVER_KNOWN_HOSTS != '' &&
+      vars.RELAY_URL != ''
+    needs: [release]
+    runs-on: ubuntu-latest
+    env:
+      SERVER_HOST: 144.172.69.195
+      SERVER_USER: ${{ vars.SERVER_USER }}
+      SERVER_KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+      RELAY_URL: ${{ vars.RELAY_URL }}
+      SSHPASS: ${{ secrets.PASSWORD_SERVER }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate deploy configuration and prepare SSH
+        run: |
+          test -n "$SSHPASS" || {
+            echo "Add PASSWORD_SERVER to GitHub repository secrets."
+            exit 1
+          }
+          [[ "$RELAY_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$ ]] || {
+            echo "RELAY_URL must be an HTTPS URL for the TLS reverse proxy."
+            exit 1
+          }
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          printf '%s\n' "$SERVER_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          chmod 600 "$RUNNER_TEMP/known_hosts"
+          sudo apt-get update
+          sudo apt-get install --yes sshpass
+      - name: Upload relay source
+        run: |
+          tar -czf "$RUNNER_TEMP/relay.tar.gz" \
+            package.json package-lock.json server.mjs public ecosystem.config.cjs
+          sshpass -e scp \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -o StrictHostKeyChecking=yes \
+            "$RUNNER_TEMP/relay.tar.gz" \
+            "$SERVER_USER@$SERVER_HOST:/tmp/remote-control-phone-$GITHUB_REF_NAME.tar.gz"
+      - name: Install release and reload PM2
+        run: |
+          sshpass -e ssh \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -o StrictHostKeyChecking=yes \
+            "$SERVER_USER@$SERVER_HOST" \
+            "bash -s -- '$GITHUB_REF_NAME'" <<'REMOTE'
+          set -euo pipefail
+          release_tag="$1"
+          app_dir="$HOME/apps/remote-control-phone"
+          release_dir="$app_dir/releases/$release_tag"
+          archive="/tmp/remote-control-phone-$release_tag.tar.gz"
+          mkdir -p "$release_dir"
+          tar -xzf "$archive" -C "$release_dir"
+          rm -f "$archive"
+          npm ci --omit=dev --no-audit --no-fund --prefix "$release_dir"
+          ln -sfn "$release_dir" "$app_dir/current"
+          cp "$release_dir/ecosystem.config.cjs" "$app_dir/ecosystem.config.cjs"
+          pm2 startOrReload "$app_dir/ecosystem.config.cjs" --env production --update-env
+          pm2 save
+          REMOTE
+      - name: Verify HTTPS endpoint
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 3 "$RELAY_URL/healthz"

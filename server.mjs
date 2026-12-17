@@ -15,6 +15,14 @@ const MAX_PAYLOAD = 1_500_000;
 
 const server = createServer((request, response) => {
   const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
+  if (pathname === '/healthz') {
+    response.writeHead(200, {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+    }).end('{"status":"ok"}');
+    return;
+  }
   const allowed = new Set(['/', '/index.html', '/controller.js']);
   if (!allowed.has(pathname)) {
     response.writeHead(404).end('Not found');
@@ -230,6 +238,7 @@ setInterval(() => {
   }
 }, 60_000).unref();
 
-server.listen(port, '0.0.0.0', () => {
-  console.log(`Remote Control Phone relay listening on port ${port}`);
+const host = process.env.HOST ?? '0.0.0.0';
+server.listen(port, host, () => {
+  console.log(`Remote Control Phone relay listening on ${host}:${port}`);
 });

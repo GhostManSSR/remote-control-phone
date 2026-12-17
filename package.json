@@ -21,6 +21,8 @@
     "start": "expo start",
     "android": "expo run:android",
     "relay": "node server.mjs",
+    "lint": "expo lint",
+    "test": "node --test",
     "typecheck": "tsc --noEmit",
     "check:server": "node --check server.mjs"
   },
